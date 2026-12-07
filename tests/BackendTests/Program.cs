@@ -728,6 +728,21 @@ public class Program
         AssertTrue(sumInternal.OperationalHealth == "RED", "雙軌健康度驗證：內部真落後專案 OperationalHealth 應為 RED (真落後)");
         AssertTrue(sumInternal.AdjustedDelayDays == 25, "校正延遲天數驗證：內部落後專案 AdjustedDelayDays 保持原始延遲天數");
 
+        ProjectRecord projWaitData = new ProjectRecord
+        {
+            ProjNum = 9006,
+            Name = "待結案資料整理專案",
+            RollupPercentCompl = 78,
+            PlanCompl = 100,
+            StallReason = "wait_data_completed",
+            DelayDays = 35
+        };
+        ProjectSummaryDto sumWaitData = healthCalc.ComputeProjectSummary(projWaitData, null, null, today);
+        AssertTrue(sumWaitData.StallType == "EXTERNAL", "停滯歸因驗證：wait_data_completed 應歸因為 EXTERNAL");
+        AssertTrue(sumWaitData.StallReasonLabel == "待結案資料整理", "停滯標籤驗證：wait_data_completed 中文標籤應為「待結案資料整理」");
+        AssertTrue(sumWaitData.OperationalHealth == "BLOCKED", "雙軌健康度驗證：待結案資料整理專案 OperationalHealth 應為 BLOCKED");
+        AssertTrue(sumWaitData.AdjustedDelayDays == 0, "校正延遲天數驗證：待結案資料整理專案 AdjustedDelayDays 應校正為 0 天");
+
         // 10. 測試實質完工待驗收判定 (完成率 >= 85% 且未完成任務 <= 2 且外部卡關)
         ProjectRecord projSubstantial = new ProjectRecord
         {

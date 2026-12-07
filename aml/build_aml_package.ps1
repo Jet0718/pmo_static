@@ -83,6 +83,12 @@ $listAml = @"
         <label xml:lang="zc">客戶需求重大變更</label>
         <sort_order>40</sort_order>
       </Item>
+      <Item type="Value" id="7A77B88C99D00E11F22A33B44C55D6E7" action="merge">
+        <value>wait_data_completed</value>
+        <label xml:lang="en">Waiting for Closing Data Preparation</label>
+        <label xml:lang="zc">待結案資料整理</label>
+        <sort_order>45</sort_order>
+      </Item>
       <Item type="Value" id="5A55B66C77D88E99F00A11B22C33D4E5" action="merge">
         <value>internal_bottleneck</value>
         <label xml:lang="en">Internal Bottleneck</label>

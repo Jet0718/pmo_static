@@ -912,6 +912,7 @@
     { label: "🚨 團隊真落後 (排除外部受阻)", query: "真落後" },
     { label: "⏳ 等待客戶系統一併上線", query: "等待客戶系統" },
     { label: "📑 商務/合約爭議專案", query: "商務爭議" },
+    { label: "📂 待結案資料整理", query: "待結案資料整理" },
     { label: "🏁 實質完工待收尾 (>=85%)", query: "實質完工" },
     { label: "🛡️ 淨化戰況 (排除外部受阻)", query: "進行中 排除外部" },
     { label: "紅燈嚴重延遲專案", query: "進行中 紅燈" },
@@ -955,6 +956,32 @@
     }
 
     var working = text;
+
+    // 0. 優先解析停滯阻礙原因 (避免「待結案資料整理」中的「結案」或「客戶暫停」中的「暫停」被專案狀態規則誤吃)
+    if (/(等待客戶系統一併上線|等待客戶系統|等客戶系統|等客戶上線|等待客戶)/i.test(working)) {
+      parsed.stall_reason = "wait_cust_system";
+      if (parsed.filter_blocked === "all") parsed.filter_blocked = "only_external";
+      working = working.replace(/(等待客戶系統一併上線|等待客戶系統|等客戶系統|等客戶上線|等待客戶)/gi, " ");
+    } else if (/(商務爭議|合約爭議|商務糾紛|追加款爭議|合約問題)/i.test(working)) {
+      parsed.stall_reason = "commercial_dispute";
+      if (parsed.filter_blocked === "all") parsed.filter_blocked = "only_external";
+      working = working.replace(/(商務爭議|合約爭議|商務糾紛|追加款爭議|合約問題)/gi, " ");
+    } else if (/(客戶要求暫停|客戶暫停|客戶凍結)/i.test(working)) {
+      parsed.stall_reason = "cust_hold";
+      if (parsed.filter_blocked === "all") parsed.filter_blocked = "only_external";
+      working = working.replace(/(客戶要求暫停|客戶暫停|客戶凍結)/gi, " ");
+    } else if (/(客戶需求變更|需求變更評估|規格變更)/i.test(working)) {
+      parsed.stall_reason = "cust_scope_change";
+      if (parsed.filter_blocked === "all") parsed.filter_blocked = "only_external";
+      working = working.replace(/(客戶需求變更|需求變更評估|規格變更)/gi, " ");
+    } else if (/(待結案資料整理|結案資料整理|待結案資料|wait_data_completed)/i.test(working)) {
+      parsed.stall_reason = "wait_data_completed";
+      if (parsed.filter_blocked === "all") parsed.filter_blocked = "only_external";
+      working = working.replace(/(待結案資料整理|結案資料整理|待結案資料|wait_data_completed)/gi, " ");
+    } else if (/(內部瓶頸|內部技術卡關|內部架構問題|內部技術瓶頸)/i.test(working)) {
+      parsed.stall_reason = "internal_bottleneck";
+      working = working.replace(/(內部瓶頸|內部技術卡關|內部架構問題|內部技術瓶頸)/gi, " ");
+    }
 
     // 1. 解析專案狀態 (state)
     if (/(全部狀態|所有狀態|不限狀態|含結案|包含結案)/i.test(working)) {
@@ -1016,7 +1043,7 @@
       working = working.replace(/(綠燈|進度正常|正常專案|良好|\bgreen\b)/gi, " ");
     }
 
-    // 3.5 解析停滯阻礙、責任分離與數據淨化維度 (filter_blocked / stall_reason / is_substantially_completed)
+    // 3.5 解析停滯阻礙過濾與實質完工維度 (filter_blocked / is_substantially_completed)
     if (/(真落後|內部落後|實質落後|真實落後)/i.test(working)) {
       parsed.health_status = "RED";
       parsed.filter_blocked = "exclude_external";
@@ -1027,27 +1054,6 @@
     } else if (/(外部受阻|外部卡關|受阻專案|外部停滯)/i.test(working)) {
       parsed.filter_blocked = "only_external";
       working = working.replace(/(外部受阻|外部卡關|受阻專案|外部停滯)/gi, " ");
-    }
-
-    if (/(等待客戶系統一併上線|等待客戶系統|等客戶系統|等客戶上線|等待客戶)/i.test(working)) {
-      parsed.stall_reason = "wait_cust_system";
-      if (parsed.filter_blocked === "all") parsed.filter_blocked = "only_external";
-      working = working.replace(/(等待客戶系統一併上線|等待客戶系統|等客戶系統|等客戶上線|等待客戶)/gi, " ");
-    } else if (/(商務爭議|合約爭議|商務糾紛|追加款爭議|合約問題)/i.test(working)) {
-      parsed.stall_reason = "commercial_dispute";
-      if (parsed.filter_blocked === "all") parsed.filter_blocked = "only_external";
-      working = working.replace(/(商務爭議|合約爭議|商務糾紛|追加款爭議|合約問題)/gi, " ");
-    } else if (/(客戶要求暫停|客戶暫停|客戶凍結)/i.test(working)) {
-      parsed.stall_reason = "cust_hold";
-      if (parsed.filter_blocked === "all") parsed.filter_blocked = "only_external";
-      working = working.replace(/(客戶要求暫停|客戶暫停|客戶凍結)/gi, " ");
-    } else if (/(客戶需求變更|需求變更評估|規格變更)/i.test(working)) {
-      parsed.stall_reason = "cust_scope_change";
-      if (parsed.filter_blocked === "all") parsed.filter_blocked = "only_external";
-      working = working.replace(/(客戶需求變更|需求變更評估|規格變更)/gi, " ");
-    } else if (/(內部瓶頸|內部技術卡關|內部架構問題|內部技術瓶頸)/i.test(working)) {
-      parsed.stall_reason = "internal_bottleneck";
-      working = working.replace(/(內部瓶頸|內部技術卡關|內部架構問題|內部技術瓶頸)/gi, " ");
     }
 
     if (/(實質完工待收尾|實質完工|待驗收專案|待驗收|收尾中)/i.test(working)) {
@@ -1224,6 +1230,7 @@
     var stallDisputeCount = 0;
     var stallHoldCount = 0;
     var stallScopeCount = 0;
+    var stallWaitDataCompletedCount = 0;
     var stallInternalCount = 0;
     var substantialTotalCount = 0;
 
@@ -1264,6 +1271,7 @@
       else if (p.stall_reason === "commercial_dispute") stallDisputeCount++;
       else if (p.stall_reason === "cust_hold") stallHoldCount++;
       else if (p.stall_reason === "cust_scope_change") stallScopeCount++;
+      else if (p.stall_reason === "wait_data_completed") stallWaitDataCompletedCount++;
       else if (p.stall_reason === "internal_bottleneck") stallInternalCount++;
 
       if (p.is_substantially_completed) substantialTotalCount++;
@@ -1395,6 +1403,7 @@
         commercial_dispute_count: stallDisputeCount,
         cust_hold_count: stallHoldCount,
         cust_scope_change_count: stallScopeCount,
+        wait_data_completed_count: stallWaitDataCompletedCount,
         internal_bottleneck_count: stallInternalCount
       },
       substantially_completed_count: substantialTotalCount,

@@ -46,6 +46,7 @@
    - 識別「**真落後**」、「**內部落後**」&rarr; 設定 `health_status = RED` 且 `filter_blocked = exclude_external`（排除外部受阻，只看團隊內部問題）。
    - 識別「**等待客戶**」、「**等客戶系統**」&rarr; 設定 `stall_reason = wait_cust_system`。
    - 識別「**商務爭議**」、「**合約爭議**」&rarr; 設定 `stall_reason = commercial_dispute`。
+   - 識別「**待結案資料整理**」、「**結案資料整理**」&rarr; 設定 `stall_reason = wait_data_completed`。
    - 識別「**外部受阻**」、「**外部卡關**」&rarr; 設定 `filter_blocked = only_external`。
    - 識別「**實質完工**」、「**待驗收**」&rarr; 設定 `is_substantially_completed = true`。
    - 識別「**排除外部**」、「**排除受阻**」&rarr; 設定 `filter_blocked = exclude_external`。

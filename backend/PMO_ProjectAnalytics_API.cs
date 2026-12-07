@@ -69,7 +69,7 @@ public class AnalyticsQueryDto
     public bool HasExplicitTeamId { get; set; }
     // 外部受阻專案過濾 (all / exclude_external / only_external)
     public string FilterBlocked { get; set; }
-    // 停滯阻礙原因篩選 (ALL / wait_cust_system / commercial_dispute / cust_hold / cust_scope_change / internal_bottleneck)
+    // 停滯阻礙原因篩選 (ALL / wait_cust_system / commercial_dispute / cust_hold / cust_scope_change / wait_data_completed / internal_bottleneck)
     public string StallReasonFilter { get; set; }
     // 是否僅篩選實質完工待收尾專案 (true / false / 空白)
     public string IsSubstantialFilter { get; set; }
@@ -260,7 +260,7 @@ public class ProjectRecord
     public int DelayDays { get; set; }
     // 暫停天數 (cn_pending_days)
     public int PendingDays { get; set; }
-    // 停滯阻礙原因 (cn_stall_reason: none / wait_cust_system / commercial_dispute / cust_hold / cust_scope_change / internal_bottleneck)
+    // 停滯阻礙原因 (cn_stall_reason: none / wait_cust_system / commercial_dispute / cust_hold / cust_scope_change / wait_data_completed / internal_bottleneck)
     public string StallReason { get; set; }
     // 外部停滯天數
     public int StallDays { get; set; }
@@ -442,7 +442,7 @@ public class ProjectSummaryDto
     // 延遲與暫停天數
     public int DelayDays { get; set; }
     public int PendingDays { get; set; }
-    // 停滯阻礙原因代碼 (none / wait_cust_system / commercial_dispute / cust_hold / cust_scope_change / internal_bottleneck)
+    // 停滯阻礙原因代碼 (none / wait_cust_system / commercial_dispute / cust_hold / cust_scope_change / wait_data_completed / internal_bottleneck)
     public string StallReason { get; set; }
     // 歸因責任主體 (NONE / EXTERNAL / COMMERCIAL / INTERNAL)
     public string StallType { get; set; }
@@ -1210,6 +1210,11 @@ public class ProjectHealthCalculator : IProjectHealthCalculator
         {
             stallType = "EXTERNAL";
             stallLabel = "客戶需求變更評估中";
+        }
+        else if (rawStallReason == "wait_data_completed" || rawStallReason.Contains("data_completed") || rawStallReason.Contains("待結案資料整理"))
+        {
+            stallType = "EXTERNAL";
+            stallLabel = "待結案資料整理";
         }
         else if (rawStallReason == "internal_bottleneck" || rawStallReason.Contains("internal"))
         {
@@ -3408,6 +3413,7 @@ public class ProjectAnalyticsController
         int stallDisputeCount = 0;
         int stallHoldCount = 0;
         int stallScopeCount = 0;
+        int stallWaitDataCompletedCount = 0;
         int stallInternalCount = 0;
         int substantialTotalCount = 0;
 
@@ -3504,6 +3510,7 @@ public class ProjectAnalyticsController
             else if (dto.StallReason == "commercial_dispute") stallDisputeCount++;
             else if (dto.StallReason == "cust_hold") stallHoldCount++;
             else if (dto.StallReason == "cust_scope_change") stallScopeCount++;
+            else if (dto.StallReason == "wait_data_completed") stallWaitDataCompletedCount++;
             else if (dto.StallReason == "internal_bottleneck") stallInternalCount++;
 
             if (dto.IsSubstantiallyCompleted) substantialTotalCount++;
@@ -3577,6 +3584,7 @@ public class ProjectAnalyticsController
         sb.Append("\"commercial_dispute_count\":").Append(stallDisputeCount).Append(",");
         sb.Append("\"cust_hold_count\":").Append(stallHoldCount).Append(",");
         sb.Append("\"cust_scope_change_count\":").Append(stallScopeCount).Append(",");
+        sb.Append("\"wait_data_completed_count\":").Append(stallWaitDataCompletedCount).Append(",");
         sb.Append("\"internal_bottleneck_count\":").Append(stallInternalCount);
         sb.Append("},");
 

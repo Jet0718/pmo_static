@@ -27,7 +27,7 @@
   - **專案清單左側 Aras Item Icon 開啟專案畫面**：在專案清單第一欄左側提供專案 Item Icon 按鈕，點擊可呼叫 `top.aras.uiShowItem("Project", projectId)` 直接於 Aras Innovator 系統中開啟該專案 Item 表單畫面；點擊專案編號則維持下鑽至單一專案階段與成員分析視圖。
   - **專案成員工時回報統計與跨專案下鑽明細 (`workingtime_record`)**：新增對當前篩選條件下各成員回報任務之工時統計總值排行，並於專案成員任務負荷統計表中增加「使用者工時回報總值」下鑽連結，點擊可開啟浮層檢視該成員在各專案的回報總工時 (`hr`) 與總工天 (`工時 / 8`) 明細。
   - **停滯阻礙歸因、雙軌健康度分流與延遲校正防數據污染機制 (`cn_stall_reason` / `OperationalHealth` / `AdjustedDelayDays`)**：
-    - 將停滯原因結構化為：等待客戶系統 (`wait_cust_system`)、商務合約爭議 (`commercial_dispute`)、客戶暫停 (`cust_hold`)、客戶規格變更 (`cust_scope_change`)、內部瓶頸 (`internal_bottleneck`)。
+    - 將停滯原因結構化為：等待客戶系統 (`wait_cust_system`)、商務合約爭議 (`commercial_dispute`)、客戶暫停 (`cust_hold`)、客戶規格變更 (`cust_scope_change`)、待結案資料整理 (`wait_data_completed`)、內部瓶頸 (`internal_bottleneck`)。
     - 識別「實質完工待驗收 (`is_substantially_completed`)」專案（完成率 $\ge 85\%$ 且剩餘任務 $\le 2$），抽離常規落後池。
     - 雙軌健康度分離：保留對客戶之排程燈號 (`HealthStatus`)，並提供淨化後的內部團隊執行健康度 (`OperationalHealth`：綠/黃/紅/受阻)，外部受阻不計入團隊懲罰性紅燈。
     - 校正延遲工作日 (`AdjustedDelayDays`)：外部受阻期間扣除停滯天數，防止延遲天數無上限污染統計。
@@ -120,7 +120,7 @@ flowchart TB
 | | `cn_closed_date` | 結案日 | date | 實際結案日期 |
 | | `cn_delay_days` | Delay Days | integer | 專案延遲天數 |
 | | `cn_pending_days` | Pending Days | integer | 專案暫停天數 |
-| **阻礙歸因與雙軌健康度** | `cn_stall_reason` | 停滯阻礙原因 | list / string | 停滯分類代碼 (`none`, `wait_cust_system`, `commercial_dispute`, `cust_scope_change`, `cust_hold`, `internal_bottleneck`) |
+| **阻礙歸因與雙軌健康度** | `cn_stall_reason` | 停滯阻礙原因 | list / string | 停滯分類代碼 (`none`, `wait_cust_system`, `commercial_dispute`, `cust_scope_change`, `cust_hold`, `wait_data_completed`, `internal_bottleneck`) |
 | | `cn_stall_type` | 歸因責任類別 | string | 責任主體維度 (`NONE`, `EXTERNAL`, `COMMERCIAL`, `INTERNAL`) |
 | | `is_substantially_completed` | 實質完工標記 | boolean | 專案實質完工待收尾標記 (完成率 $\ge 85\%$ 且剩餘工作任務 $\le 2$) |
 | | `operational_health` | 內部執行健康度 | string | 扣除外部受阻之團隊真實健康度 (`GREEN`, `YELLOW`, `RED`, `BLOCKED`, `SUBSTANTIAL`) |
@@ -175,7 +175,7 @@ flowchart TB
      - **綠燈 (`GREEN` - 進度正常)**：無逾期任務、進度落差 $< 10\%$ 且 $\text{SPI} \ge 0.95$。
    - **停滯歸因與雙軌內部執行健康度 (`OperationalHealth`) 判定防數據污染演算法**：
      - **停滯歸因維度 (`StallType`)**：
-       - `wait_cust_system` (等待客戶周邊系統上線)、`cust_hold` (客戶要求暫停)、`cust_scope_change` (需求變更評估)：歸因 `EXTERNAL`。
+       - `wait_cust_system` (等待客戶周邊系統上線)、`cust_hold` (客戶要求暫停)、`cust_scope_change` (需求變更評估)、`wait_data_completed` (待結案資料整理)：歸因 `EXTERNAL`（校正延遲天數為 `0` 天）。
        - `commercial_dispute` (商務爭議/追加合約談判)：歸因 `COMMERCIAL`。
        - `internal_bottleneck` (內部資源/架構瓶頸)：歸因 `INTERNAL`。
        - 無阻礙標記：歸因 `NONE`。

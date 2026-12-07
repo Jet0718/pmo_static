@@ -29,7 +29,7 @@
    - **任務負荷統計與個人跨專案工時下鑽連結**：以 `Activity2.managed_by_id` 為任務指派對象，扣除里程碑任務 (`is_milestone == '1'`)，統計指派工作任務總數、已完成數、進行中數、未開始數、逾期任務數、要徑任務數、預估工時 (`work_est`)、個人完成率 (%)，並新增**「使用者工時回報總值」下鑽連結**，點擊可開啟浮層深入檢視該員在各專案的工時回報總工時 (`hr`) 與總工天 (`工時 / 8`) 明細。
 5. **阻礙停滯歸因、雙軌健康度分流與延遲校正防數據污染機制 (`cn_stall_reason` / `OperationalHealth` / `AdjustedDelayDays`)**
    - **解決數據污染痛點**：將卡在「等待客戶其他系統一併上線」或「商務/合約追加款爭議」等非團隊因素之落後專案，從傳統嚴重落後（紅燈）池中分離。
-   - **停滯阻礙結構化歸因**：支援標註 `wait_cust_system` (等待客戶系統)、`commercial_dispute` (商務爭議)、`cust_hold` (客戶暫停)、`cust_scope_change` (客戶規格變更) 與 `internal_bottleneck` (內部瓶頸)。
+   - **停滯阻礙結構化歸因**：支援標註 `wait_cust_system` (等待客戶系統)、`commercial_dispute` (商務爭議)、`cust_hold` (客戶暫停)、`cust_scope_change` (客戶規格變更)、`wait_data_completed` (待結案資料整理) 與 `internal_bottleneck` (內部瓶頸)。
    - **實質完工待收尾 (`is_substantially_completed`)**：專案完成率 $\ge 85\%$ 且剩餘未完成工作任務 $\le 2$ 且無內部技術阻礙時，自動識別為「實質完工待驗收」，作為交付長尾指標。
    - **雙軌健康度分流**：保留對客戶之排程燈號 (`HealthStatus`：綠/黃/紅)，並提供內部團隊執行健康度 (`OperationalHealth`：綠/黃/紅/受阻/實質完工)，外部受阻不計入團隊懲罰性紅燈。
    - **延遲天數校正**：外部受阻專案自動扣除停滯天數，產生真實的校正後延遲工作日 (`AdjustedDelayDays`)。
@@ -148,7 +148,7 @@ Aras 預設會從安裝目錄下的 `Innovator\Client\customer\` 讀取客製化
    - **Mode**：選擇 **`Thorough Mode`**（完整校驗依賴）。
 5. 點擊 **Import** 執行匯入。工具將依序建立/更新：
    - C# Server Method：`PMO_ProjectAnalytics_API`（位於 `Method/PMO_ProjectAnalytics_API.xml`）
-   - 停滯阻礙原因下拉清單：`cn_project_stall_reason`（位於 `List/cn_project_stall_reason.xml`，含等待客戶系統、商務爭議等 6 大 Value 選項）
+   - 停滯阻礙原因下拉清單：`cn_project_stall_reason`（位於 `List/cn_project_stall_reason.xml`，含等待客戶系統、商務爭議、待結案資料整理等 7 大 Value 選項）
    - 擴充 Project 屬性：`Project.cn_stall_reason`（位於 `ItemType/Project.xml`，自動關聯至上述 List）
    - TOC 掛載節點 ItemType：`PMO_Progress_Analytics`（位於 `ItemType/PMO_Progress_Analytics.xml`，中文名稱：**PMO 專案進度統計儀表板**，掛載於 `Portfolio` 分類下）
 

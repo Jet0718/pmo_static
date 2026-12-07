@@ -94,6 +94,7 @@
      - `commercial_dispute`：商務/合約/追加款爭議，歸因 `COMMERCIAL`
      - `cust_scope_change`：客戶需求重大變更/重估，歸因 `EXTERNAL`
      - `cust_hold`：客戶要求暫停，歸因 `EXTERNAL`
+     - `wait_data_completed`：待結案資料整理，歸因 `EXTERNAL`（校正延遲天數為 `0`）
      - `internal_bottleneck`：內部技術/資源瓶頸，歸因 `INTERNAL`
 2. **實質完工待收尾 (`is_substantially_completed`) 自動識別**：
    - 當專案實際完成率 $\text{ActualProgress} \ge 85\%$，且未完成之非里程碑工作任務數 $\le 2$ 且無內部技術阻礙時，系統自動標註 `IsSubstantiallyCompleted = true`，作為交付長尾指標。

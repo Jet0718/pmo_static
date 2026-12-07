@@ -101,6 +101,7 @@
     if (c === "commercial_dispute") return "商務/驗收追加款爭議";
     if (c === "cust_hold") return "客戶端專案暫停/延後";
     if (c === "cust_scope_change") return "客戶需求規格重大變更";
+    if (c === "wait_data_completed") return "待結案資料整理";
     if (c === "internal_bottleneck") return "內部團隊資源/技術瓶頸";
     return c || "無";
   }

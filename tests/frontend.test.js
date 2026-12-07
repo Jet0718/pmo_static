@@ -407,6 +407,11 @@ test("12. [停滯歸因與 NoUI 查詢] parseNaturalLanguageQuery 應正確解�
   // 5. 測試「排除外部」或「淨化戰況」
   const qPurify = PMOApi.parseNaturalLanguageQuery("進行中 排除外部受阻 淨化戰況");
   assert.equal(qPurify.filter_blocked, "exclude_external");
+
+  // 6. 測試「待結案資料整理 (wait_data_completed)」
+  const qWaitData = PMOApi.parseNaturalLanguageQuery("待結案資料整理");
+  assert.equal(qWaitData.stall_reason, "wait_data_completed");
+  assert.equal(qWaitData.filter_blocked, "only_external");
 });
 
 test("13. [雙軌健康度與延遲校正] buildSummaryFromProjects 應正確輸出 operational_rag、stall_summary、實質完工與校正後延遲天數", () => {
