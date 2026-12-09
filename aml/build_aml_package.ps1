@@ -89,6 +89,18 @@ $listAml = @"
         <label xml:lang="zc">待結案資料整理</label>
         <sort_order>45</sort_order>
       </Item>
+      <Item type="Value" id="8A88B99C00D11E22F33A44B55C66D7E8" action="merge">
+        <value>pending_follow_up</value>
+        <label xml:lang="en">Pending - Follow Up</label>
+        <label xml:lang="zc">暫停-待追蹤</label>
+        <sort_order>47</sort_order>
+      </Item>
+      <Item type="Value" id="9A99B00C11D22E33F44A55B66C77D8E9" action="merge">
+        <value>pending_cancel</value>
+        <label xml:lang="en">Pending - To Be Cancelled</label>
+        <label xml:lang="zc">暫停-待取消</label>
+        <sort_order>48</sort_order>
+      </Item>
       <Item type="Value" id="5A55B66C77D88E99F00A11B22C33D4E5" action="merge">
         <value>internal_bottleneck</value>
         <label xml:lang="en">Internal Bottleneck</label>

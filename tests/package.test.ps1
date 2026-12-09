@@ -55,17 +55,21 @@ if ($null -eq $listItem -or $listItem.name -ne "cn_project_stall_reason") {
     throw "List AML 格式不合規！"
 }
 $values = $listItem.SelectNodes("Relationships/Item[@type='Value']")
-if ($values.Count -ne 7) {
-    throw "List cn_project_stall_reason 之選項數量不符，預期 7 個，實際 $($values.Count) 個"
+if ($values.Count -ne 9) {
+    throw "List cn_project_stall_reason 之選項數量不符，預期 9 個，實際 $($values.Count) 個"
 }
 $hasWaitDataCompleted = $false
+$hasPendingFollowUp = $false
+$hasPendingCancel = $false
 foreach ($v in $values) {
     if ($v.value -eq "wait_data_completed") { $hasWaitDataCompleted = $true }
+    if ($v.value -eq "pending_follow_up") { $hasPendingFollowUp = $true }
+    if ($v.value -eq "pending_cancel") { $hasPendingCancel = $true }
 }
-if (-not $hasWaitDataCompleted) {
-    throw "List cn_project_stall_reason 缺少 wait_data_completed (待結案資料整理) 選項！"
+if (-not $hasWaitDataCompleted -or -not $hasPendingFollowUp -or -not $hasPendingCancel) {
+    throw "List cn_project_stall_reason 缺少 wait_data_completed / pending_follow_up / pending_cancel 選項！"
 }
-Write-Host " [PASS] 5. List AML 驗證通過: $($listItem.name), 包含 7 大停滯歸因 Value 選項 (含 wait_data_completed)"
+Write-Host " [PASS] 5. List AML 驗證通過: $($listItem.name), 包含 9 大停滯歸因 Value 選項 (含 wait_data_completed / pending_follow_up / pending_cancel)"
 
 [xml]$prjXml = Get-Content $projectPropXmlPath
 $prjItem = $prjXml.SelectSingleNode("/AML/Item[@type='ItemType']")

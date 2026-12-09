@@ -47,6 +47,8 @@
    - 識別「**等待客戶**」、「**等客戶系統**」&rarr; 設定 `stall_reason = wait_cust_system`。
    - 識別「**商務爭議**」、「**合約爭議**」&rarr; 設定 `stall_reason = commercial_dispute`。
    - 識別「**待結案資料整理**」、「**結案資料整理**」&rarr; 設定 `stall_reason = wait_data_completed`。
+   - 識別「**暫停-待追蹤**」、「**待追蹤**」&rarr; 設定 `stall_reason = pending_follow_up` 並配合專案狀態設 `state = ALL`（涵蓋 `pending` 與 `Active`）。
+   - 識別「**暫停-待取消**」、「**待取消**」&rarr; 設定 `stall_reason = pending_cancel` 並配合專案狀態設 `state = ALL`（涵蓋 `pending` 與 `Active`）。
    - 識別「**外部受阻**」、「**外部卡關**」&rarr; 設定 `filter_blocked = only_external`。
    - 識別「**實質完工**」、「**待驗收**」&rarr; 設定 `is_substantially_completed = true`。
    - 識別「**排除外部**」、「**排除受阻**」&rarr; 設定 `filter_blocked = exclude_external`。

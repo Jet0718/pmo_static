@@ -743,6 +743,40 @@ public class Program
         AssertTrue(sumWaitData.OperationalHealth == "BLOCKED", "雙軌健康度驗證：待結案資料整理專案 OperationalHealth 應為 BLOCKED");
         AssertTrue(sumWaitData.AdjustedDelayDays == 0, "校正延遲天數驗證：待結案資料整理專案 AdjustedDelayDays 應校正為 0 天");
 
+        ProjectRecord projPendingFollowUp = new ProjectRecord
+        {
+            ProjNum = 9007,
+            Name = "暫停待追蹤專案",
+            State = "pending",
+            RollupPercentCompl = 90,
+            PlanCompl = 100,
+            StallReason = "pending_follow_up",
+            DelayDays = 40
+        };
+        ProjectSummaryDto sumFollowUp = healthCalc.ComputeProjectSummary(projPendingFollowUp, null, null, today);
+        AssertTrue(sumFollowUp.StallType == "EXTERNAL", "停滯歸因驗證：pending_follow_up 應歸因為 EXTERNAL");
+        AssertTrue(sumFollowUp.StallReasonLabel == "暫停-待追蹤", "停滯標籤驗證：pending_follow_up 中文標籤應為「暫停-待追蹤」");
+        AssertTrue(!sumFollowUp.IsSubstantiallyCompleted, "實質完工排除驗證：暫停-待追蹤專案不應計入實質完工");
+        AssertTrue(sumFollowUp.OperationalHealth == "BLOCKED", "雙軌健康度驗證：暫停-待追蹤專案 OperationalHealth 應為 BLOCKED");
+        AssertTrue(sumFollowUp.AdjustedDelayDays == 0, "校正延遲天數驗證：暫停-待追蹤專案 AdjustedDelayDays 應為 0 天（不影響延遲統計）");
+
+        ProjectRecord projPendingCancel = new ProjectRecord
+        {
+            ProjNum = 9008,
+            Name = "暫停待取消專案",
+            State = "pending",
+            RollupPercentCompl = 50,
+            PlanCompl = 100,
+            StallReason = "pending_cancel",
+            DelayDays = 80
+        };
+        ProjectSummaryDto sumCancel = healthCalc.ComputeProjectSummary(projPendingCancel, null, null, today);
+        AssertTrue(sumCancel.StallType == "EXTERNAL", "停滯歸因驗證：pending_cancel 應歸因為 EXTERNAL");
+        AssertTrue(sumCancel.StallReasonLabel == "暫停-待取消", "停滯標籤驗證：pending_cancel 中文標籤應為「暫停-待取消」");
+        AssertTrue(!sumCancel.IsSubstantiallyCompleted, "實質完工排除驗證：暫停-待取消專案不應計入實質完工");
+        AssertTrue(sumCancel.OperationalHealth == "BLOCKED", "雙軌健康度驗證：暫停-待取消專案 OperationalHealth 應為 BLOCKED");
+        AssertTrue(sumCancel.AdjustedDelayDays == 0, "校正延遲天數驗證：暫停-待取消專案 AdjustedDelayDays 應為 0 天（不影響延遲統計）");
+
         // 10. 測試實質完工待驗收判定 (完成率 >= 85% 且未完成任務 <= 2 且外部卡關)
         ProjectRecord projSubstantial = new ProjectRecord
         {

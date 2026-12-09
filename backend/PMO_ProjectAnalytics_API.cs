@@ -69,7 +69,7 @@ public class AnalyticsQueryDto
     public bool HasExplicitTeamId { get; set; }
     // 外部受阻專案過濾 (all / exclude_external / only_external)
     public string FilterBlocked { get; set; }
-    // 停滯阻礙原因篩選 (ALL / wait_cust_system / commercial_dispute / cust_hold / cust_scope_change / wait_data_completed / internal_bottleneck)
+    // 停滯阻礙原因篩選 (ALL / wait_cust_system / commercial_dispute / cust_hold / cust_scope_change / wait_data_completed / pending_follow_up / pending_cancel / internal_bottleneck)
     public string StallReasonFilter { get; set; }
     // 是否僅篩選實質完工待收尾專案 (true / false / 空白)
     public string IsSubstantialFilter { get; set; }
@@ -260,7 +260,7 @@ public class ProjectRecord
     public int DelayDays { get; set; }
     // 暫停天數 (cn_pending_days)
     public int PendingDays { get; set; }
-    // 停滯阻礙原因 (cn_stall_reason: none / wait_cust_system / commercial_dispute / cust_hold / cust_scope_change / wait_data_completed / internal_bottleneck)
+    // 停滯阻礙原因 (cn_stall_reason: none / wait_cust_system / commercial_dispute / cust_hold / cust_scope_change / wait_data_completed / pending_follow_up / pending_cancel / internal_bottleneck)
     public string StallReason { get; set; }
     // 外部停滯天數
     public int StallDays { get; set; }
@@ -442,7 +442,7 @@ public class ProjectSummaryDto
     // 延遲與暫停天數
     public int DelayDays { get; set; }
     public int PendingDays { get; set; }
-    // 停滯阻礙原因代碼 (none / wait_cust_system / commercial_dispute / cust_hold / cust_scope_change / wait_data_completed / internal_bottleneck)
+    // 停滯阻礙原因代碼 (none / wait_cust_system / commercial_dispute / cust_hold / cust_scope_change / wait_data_completed / pending_follow_up / pending_cancel / internal_bottleneck)
     public string StallReason { get; set; }
     // 歸因責任主體 (NONE / EXTERNAL / COMMERCIAL / INTERNAL)
     public string StallType { get; set; }
@@ -1216,6 +1216,16 @@ public class ProjectHealthCalculator : IProjectHealthCalculator
             stallType = "EXTERNAL";
             stallLabel = "待結案資料整理";
         }
+        else if (rawStallReason == "pending_follow_up" || rawStallReason.Contains("follow_up") || rawStallReason.Contains("待追蹤"))
+        {
+            stallType = "EXTERNAL";
+            stallLabel = "暫停-待追蹤";
+        }
+        else if (rawStallReason == "pending_cancel" || rawStallReason.Contains("pending_cancel") || rawStallReason.Contains("待取消"))
+        {
+            stallType = "EXTERNAL";
+            stallLabel = "暫停-待取消";
+        }
         else if (rawStallReason == "internal_bottleneck" || rawStallReason.Contains("internal"))
         {
             stallType = "INTERNAL";
@@ -1225,10 +1235,16 @@ public class ProjectHealthCalculator : IProjectHealthCalculator
         dto.StallType = stallType;
         dto.StallReasonLabel = stallLabel;
 
+        // 判定是否為「暫停-待追蹤」或「暫停-待取消」（配合專案狀態，不計入實質完工且不影響延遲統計）
+        bool isPendingStall = (
+            rawStallReason == "pending_follow_up" || rawStallReason.Contains("follow_up") || rawStallReason.Contains("待追蹤") ||
+            rawStallReason == "pending_cancel" || rawStallReason.Contains("pending_cancel") || rawStallReason.Contains("待取消")
+        );
+
         // 判定實質完工待驗收 (Substantially Completed)
-        // 條件：實際進度 >= 85%，且未完成工作任務 <= 2，且歸因非 INTERNAL
+        // 條件：實際進度 >= 85%，且未完成工作任務 <= 2，且歸因非 INTERNAL 且非暫停追蹤/取消
         int unfinishedTasks = dto.TotalTasks - dto.CompletedTasks;
-        bool isSubstantial = (dto.ActualProgress >= 85.0 && unfinishedTasks <= 2 && stallType != "INTERNAL");
+        bool isSubstantial = (dto.ActualProgress >= 85.0 && unfinishedTasks <= 2 && stallType != "INTERNAL" && !isPendingStall);
         dto.IsSubstantiallyCompleted = isSubstantial;
 
         // 判定內部團隊執行健康度 OperationalHealth
@@ -3414,6 +3430,8 @@ public class ProjectAnalyticsController
         int stallHoldCount = 0;
         int stallScopeCount = 0;
         int stallWaitDataCompletedCount = 0;
+        int stallPendingFollowUpCount = 0;
+        int stallPendingCancelCount = 0;
         int stallInternalCount = 0;
         int substantialTotalCount = 0;
 
@@ -3511,11 +3529,17 @@ public class ProjectAnalyticsController
             else if (dto.StallReason == "cust_hold") stallHoldCount++;
             else if (dto.StallReason == "cust_scope_change") stallScopeCount++;
             else if (dto.StallReason == "wait_data_completed") stallWaitDataCompletedCount++;
+            else if (dto.StallReason == "pending_follow_up") stallPendingFollowUpCount++;
+            else if (dto.StallReason == "pending_cancel") stallPendingCancelCount++;
             else if (dto.StallReason == "internal_bottleneck") stallInternalCount++;
 
             if (dto.IsSubstantiallyCompleted) substantialTotalCount++;
 
-            totalOverdueTasks += dto.OverdueTasks;
+            // 暫停-待追蹤 / 暫停-待取消 配合專案狀態，不計入總逾期任務延遲統計
+            if (dto.StallReason != "pending_follow_up" && dto.StallReason != "pending_cancel")
+            {
+                totalOverdueTasks += dto.OverdueTasks;
+            }
             sumProgress += dto.ActualProgress;
             sumSpi += dto.Spi;
             sumCpi += dto.Cpi;
@@ -3585,6 +3609,8 @@ public class ProjectAnalyticsController
         sb.Append("\"cust_hold_count\":").Append(stallHoldCount).Append(",");
         sb.Append("\"cust_scope_change_count\":").Append(stallScopeCount).Append(",");
         sb.Append("\"wait_data_completed_count\":").Append(stallWaitDataCompletedCount).Append(",");
+        sb.Append("\"pending_follow_up_count\":").Append(stallPendingFollowUpCount).Append(",");
+        sb.Append("\"pending_cancel_count\":").Append(stallPendingCancelCount).Append(",");
         sb.Append("\"internal_bottleneck_count\":").Append(stallInternalCount);
         sb.Append("},");
 

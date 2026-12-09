@@ -913,6 +913,8 @@
     { label: "⏳ 等待客戶系統一併上線", query: "等待客戶系統" },
     { label: "📑 商務/合約爭議專案", query: "商務爭議" },
     { label: "📂 待結案資料整理", query: "待結案資料整理" },
+    { label: "⏸️ 暫停-待追蹤", query: "暫停-待追蹤" },
+    { label: "🚫 暫停-待取消", query: "暫停-待取消" },
     { label: "🏁 實質完工待收尾 (>=85%)", query: "實質完工" },
     { label: "🛡️ 淨化戰況 (排除外部受阻)", query: "進行中 排除外部" },
     { label: "紅燈嚴重延遲專案", query: "進行中 紅燈" },
@@ -978,6 +980,16 @@
       parsed.stall_reason = "wait_data_completed";
       if (parsed.filter_blocked === "all") parsed.filter_blocked = "only_external";
       working = working.replace(/(待結案資料整理|結案資料整理|待結案資料|wait_data_completed)/gi, " ");
+    } else if (/(暫停-待追蹤|暫停待追蹤|待追蹤|pending_follow_up)/i.test(working)) {
+      parsed.stall_reason = "pending_follow_up";
+      parsed.state = "ALL";
+      if (parsed.filter_blocked === "all") parsed.filter_blocked = "only_external";
+      working = working.replace(/(暫停-待追蹤|暫停待追蹤|待追蹤|pending_follow_up)/gi, " ");
+    } else if (/(暫停-待取消|暫停待取消|待取消|pending_cancel)/i.test(working)) {
+      parsed.stall_reason = "pending_cancel";
+      parsed.state = "ALL";
+      if (parsed.filter_blocked === "all") parsed.filter_blocked = "only_external";
+      working = working.replace(/(暫停-待取消|暫停待取消|待取消|pending_cancel)/gi, " ");
     } else if (/(內部瓶頸|內部技術卡關|內部架構問題|內部技術瓶頸)/i.test(working)) {
       parsed.stall_reason = "internal_bottleneck";
       working = working.replace(/(內部瓶頸|內部技術卡關|內部架構問題|內部技術瓶頸)/gi, " ");
@@ -1231,6 +1243,8 @@
     var stallHoldCount = 0;
     var stallScopeCount = 0;
     var stallWaitDataCompletedCount = 0;
+    var stallPendingFollowUpCount = 0;
+    var stallPendingCancelCount = 0;
     var stallInternalCount = 0;
     var substantialTotalCount = 0;
 
@@ -1272,11 +1286,15 @@
       else if (p.stall_reason === "cust_hold") stallHoldCount++;
       else if (p.stall_reason === "cust_scope_change") stallScopeCount++;
       else if (p.stall_reason === "wait_data_completed") stallWaitDataCompletedCount++;
+      else if (p.stall_reason === "pending_follow_up") stallPendingFollowUpCount++;
+      else if (p.stall_reason === "pending_cancel") stallPendingCancelCount++;
       else if (p.stall_reason === "internal_bottleneck") stallInternalCount++;
 
       if (p.is_substantially_completed) substantialTotalCount++;
 
-      totalOverdueTasks += safeNumber(p.overdue_tasks, 0);
+      if (p.stall_reason !== "pending_follow_up" && p.stall_reason !== "pending_cancel") {
+        totalOverdueTasks += safeNumber(p.overdue_tasks, 0);
+      }
       progSum += safeNumber(p.actual_progress, 0);
       spiSum += safeNumber(p.spi, 1);
       cpiSum += safeNumber(p.cpi, 1);
@@ -1404,6 +1422,8 @@
         cust_hold_count: stallHoldCount,
         cust_scope_change_count: stallScopeCount,
         wait_data_completed_count: stallWaitDataCompletedCount,
+        pending_follow_up_count: stallPendingFollowUpCount,
+        pending_cancel_count: stallPendingCancelCount,
         internal_bottleneck_count: stallInternalCount
       },
       substantially_completed_count: substantialTotalCount,

@@ -412,6 +412,17 @@ test("12. [停滯歸因與 NoUI 查詢] parseNaturalLanguageQuery 應正確解�
   const qWaitData = PMOApi.parseNaturalLanguageQuery("待結案資料整理");
   assert.equal(qWaitData.stall_reason, "wait_data_completed");
   assert.equal(qWaitData.filter_blocked, "only_external");
+
+  // 7. 測試「暫停-待追蹤 (pending_follow_up)」與「暫停-待取消 (pending_cancel)」配合專案狀態
+  const qFollowUp = PMOApi.parseNaturalLanguageQuery("暫停-待追蹤");
+  assert.equal(qFollowUp.stall_reason, "pending_follow_up");
+  assert.equal(qFollowUp.state, "ALL");
+  assert.equal(qFollowUp.filter_blocked, "only_external");
+
+  const qCancel = PMOApi.parseNaturalLanguageQuery("暫停-待取消");
+  assert.equal(qCancel.stall_reason, "pending_cancel");
+  assert.equal(qCancel.state, "ALL");
+  assert.equal(qCancel.filter_blocked, "only_external");
 });
 
 test("13. [雙軌健康度與延遲校正] buildSummaryFromProjects 應正確輸出 operational_rag、stall_summary、實質完工與校正後延遲天數", () => {

@@ -8,7 +8,7 @@
    - 完全以自然語言輸入框取代傳統下拉表單，預設保留 `project_type = 1.Standard, 2.Professional` 且 `state = Active`，並提供常用篩選條件提示標籤 (Prompt Chips)。
    - 自動預讀當前登入使用者之 `team_id/@keyed_name` 與 `value_score`：若所屬團隊為 `TPS`、`SUS`、`SHS` 或 `ICS`，自動加入 `project.team_id` 符合條件；若其 `value_score` 不等於 `V9` 且不等於 `V10`，則強制鎖定僅能查詢自身執行團隊。
 2. **阻礙歸因標籤、雙軌健康度與延遲校正防數據污染機制 (`cn_stall_reason` / `OperationalHealth` / `AdjustedDelayDays`)**：
-   - **阻礙歸因分類**：明確劃分停滯原因（`wait_cust_system` 等待客戶系統一併上線、`commercial_dispute` 商務爭議、`cust_hold` 客戶暫停、`cust_scope_change` 客戶需求變更、`wait_data_completed` 待結案資料整理、`internal_bottleneck` 內部瓶頸），分離「內部團隊責任」與「外部/客戶/商務/結案收尾責任」。
+   - **阻礙歸因分類**：明確劃分停滯原因（`wait_cust_system` 等待客戶系統一併上線、`commercial_dispute` 商務爭議、`cust_hold` 客戶暫停、`cust_scope_change` 客戶需求變更、`wait_data_completed` 待結案資料整理、`pending_follow_up` 暫停-待追蹤、`pending_cancel` 暫停-待取消、`internal_bottleneck` 內部瓶頸），分離「內部團隊責任」與「外部/客戶/商務/結案收尾/暫停追蹤取消責任」。其中 `pending_follow_up` 與 `pending_cancel` 配合專案狀態（涵蓋 `pending` / `Active`）且不影響延遲統計（校正延遲天數為 `0` 且不計入總逾期任務統計）。
    - **實質完工待驗收識別 (`is_substantially_completed`)**：專案實際完成率 $\ge 85\%$ 且剩餘工作任務數 $\le 2$ 且無進行中內部技術任務時，自動識別為實質完工待收尾，抽離常規落後池。
    - **雙軌健康度分流**：區分整體排程燈號 (`HealthStatus`：綠/黃/紅) 與內部執行健康度 (`OperationalHealth`：綠/黃/紅/受阻)，外部受阻不計入團隊懲罰性紅燈。
    - **延遲天數校正**：外部受阻期間扣除停滯天數，產生真實的校正後延遲工作日 (`AdjustedDelayDays`)。
