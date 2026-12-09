@@ -16,7 +16,7 @@
     1. **Aras OData RESTful API**：`POST /server/odata/method.PMO_ProjectAnalytics_API`（支援 Bearer Token / OAuth 2.0）。
     2. **Aras IOM Client API**：`top.aras.applyMethod("PMO_ProjectAnalytics_API", "<aml/>")`（在 Aras TOC 內免二次登入直接存取）。
   - **極速分層響應架構 (Fast Overview & Progressive Drill-down)**：
-    首頁載入時提供極速輕量端點 `/api/v1/dashboard/team-summary`，僅檢索 Project 主檔並聚合團隊專案數，完全繞過龐大的 WBS 與 Activity2 關聯運算，將首頁渲染時間降至毫秒級。
+    首頁載入時提供極速輕量端點 `/api/v1/dashboard/team-summary`，僅檢索 Project 主檔並聚合團隊專案數，同時支援阻礙歸因 (`stall_reason`，如 `pending_follow_up`、`pending_cancel`) 與外部受阻過濾 (`filter_blocked`)，完全繞過龐大的 WBS 與 Activity2 關聯運算，將首頁渲染時間降至毫秒級；僅當顯式指定 `health_status` 或 `is_substantially_completed` 時才啟用精確計算對齊，確保上方團隊長條圖統計數量與下方展開明細之納管專案總數 100% 一致。
 - **客戶端 (Frontend)**：掛載於 Aras TOC (Table of Contents `Portfolio` / `Dashboards` 類別) 的 **獨立全域多專案儀表板 (`PMO_ProgressDashboard.html`)**。
   - 採用遵循 S.O.L.I.D 原則之原生模組化 JavaScript + 響應式現代深淺雙模 UI 與原生 SVG/Canvas 互動圖表引擎（零外部網路依賴，確保內網與 iframe 嵌入 100% 穩定執行）。
   - **自然語言輸入 NoUI 智慧篩選架構**：將傳統多欄位下拉篩選區塊全面升級為 **自然語言輸入框 (NoUI Search Bar)**，保留預設篩選條件 `cn_project_type = 1.Standard, 2.Professional` 且 `state = Active`，並提供常用篩選條件提示標籤 (Prompt Chips) 與即時解析之條件膠囊 (Active Filter Pills)。
@@ -259,6 +259,25 @@ FUNCTION HandleRequest(requestItem, innovator):
     projNum = Sanitize(requestItem.getProperty("proj_num", ""))
 
     SWITCH route:
+        CASE "/api/v1/dashboard/team-summary":
+            projects = Repo.FetchProjects(stateFilter, typeFilter, teamFilter, pmFilter, keyword)
+            // 若僅有主檔欄位篩選 (含 stall_reason / filter_blocked)，維持僅讀 Project 主檔極速路徑
+            // 若另指定 health_status != "ALL" 或 is_substantially_completed，則計算 ProjectSummaryDto 以確保統計與明細 100% 一致
+            FOR EACH proj IN projects:
+                (normReason, stallType, _) = HealthCalculator.ClassifyStallReason(proj.StallReason)
+                IF filterBlocked == "exclude_external" AND (stallType == "EXTERNAL" OR stallType == "COMMERCIAL"):
+                    CONTINUE
+                IF filterBlocked == "only_external" AND stallType != "EXTERNAL" AND stallType != "COMMERCIAL":
+                    CONTINUE
+                IF stallReasonFilter != "ALL" AND normReason != stallReasonFilter:
+                    CONTINUE
+                IF hasComputedFilter (healthFilter != "ALL" OR isSubstantialFilter != ""):
+                    dto = HealthCalculator.ComputeProjectSummary(proj, rootWbs, acts, TODAY)
+                    IF isSubstantialFilter == "true" AND NOT dto.IsSubstantiallyCompleted: CONTINUE
+                    IF healthFilter != "ALL" AND dto.HealthStatus != healthFilter AND dto.OperationalHealth != healthFilter: CONTINUE
+                teamCounts[NormalizeTeamCode(proj.TeamName, proj.TeamId)]++
+            RETURN JsonResponse({ total_projects, teams })
+
         CASE "/api/v1/dashboard/summary":
             projects = Repo.FetchProjects(stateFilter, typeFilter, teamFilter, pmFilter)
             rootWbsMap = Repo.FetchRootWbsByIds(projects.Select(p => p.WbsId))

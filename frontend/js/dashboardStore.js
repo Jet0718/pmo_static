@@ -258,12 +258,16 @@
     }
 
     if (this.activeTab === "SUMMARY") {
-      // 1. 極速取得執行團隊專案統計長條圖資料
+      // 1. 極速取得執行團隊專案統計長條圖資料 (完整帶入阻礙歸因、外部受阻、健康度與實質完工條件，確保與明細總數 100% 一致)
       this.teamSummaryData = await this.apiClient.request("/api/v1/dashboard/team-summary", {
         state: this.filters.state,
         project_type: this.filters.project_type,
         territory: this.filters.territory,
         team_id: this.filters.team_id,
+        health_status: this.filters.health_status,
+        filter_blocked: this.filters.filter_blocked,
+        stall_reason: this.filters.stall_reason,
+        is_substantially_completed: this.filters.is_substantially_completed,
         keyword: this.filters.keyword
       });
       if (this.teamSummaryData && this.teamSummaryData.user_context && typeof PMOApi.buildUserContext === "function") {

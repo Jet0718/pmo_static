@@ -837,5 +837,50 @@ public class Program
                    jsonExcludeExt.Contains("正常執行中專案") &&
                    jsonExcludeExt.Contains("\"total_projects\":2"),
             "數據淨化驗證：filter_blocked = exclude_external 應成功剔除非團隊因素受阻專案，僅保留團隊自身專案 (2筆)");
+
+        // 12. 測試 /api/v1/dashboard/team-summary 聯動 stall_reason 與 filter_blocked 篩選 (回歸測試：暫停-待追蹤 pending TPS)
+        FakeProjectRepository repoTeamStall = new FakeProjectRepository();
+        repoTeamStall.CurrentUser = ctxPmoV9;
+        // 模擬 TPS 共有 8 筆 pending 專案，其中僅 2 筆標記為 pending_follow_up (暫停-待追蹤)
+        for (int idx = 1; idx <= 8; idx++)
+        {
+            repoTeamStall.Projects.Add(new ProjectRecord
+            {
+                ProjNum = 9100 + idx,
+                Name = "TPS暫停專案" + idx,
+                State = "pending",
+                ProjectType = "1.Standard",
+                TeamId = "604F804DDA84451CA3B6CB54CD905BC9",
+                TeamName = "TPS",
+                RollupPercentCompl = 70,
+                PlanCompl = 100,
+                StallReason = idx <= 2 ? "pending_follow_up" : ""
+            });
+        }
+        ProjectAnalyticsController ctrlTeamStall = new ProjectAnalyticsController(repoTeamStall, healthCalc, stageAnalyzer, workloadAgg);
+
+        // 12.1 僅查 pending TPS（未指定 stall_reason）應回傳 TPS = 8
+        Item reqTeamPendingAll = new Item("Method", "PMO_ProjectAnalytics_API");
+        reqTeamPendingAll.setProperty("route", "/api/v1/dashboard/team-summary");
+        reqTeamPendingAll.setProperty("state", "pending");
+        reqTeamPendingAll.setProperty("project_type", "1.Standard,2.Professional");
+        reqTeamPendingAll.setProperty("team_id", "TPS");
+        string jsonTeamPendingAll = ctrlTeamStall.HandleItemRequest(reqTeamPendingAll, today);
+        AssertTrue(jsonTeamPendingAll.Contains("\"total_projects\":8") &&
+                   jsonTeamPendingAll.Contains("\"team_id\":\"TPS\",\"team_name\":\"TPS\",\"project_count\":8"),
+            "團隊統計驗證：未指定阻礙歸因時，pending TPS 專案總計應為 8 案");
+
+        // 12.2 查詢「暫停-待追蹤 pending TPS」應精確過濾為 TPS = 2，與明細總數一致
+        Item reqTeamFollowUp = new Item("Method", "PMO_ProjectAnalytics_API");
+        reqTeamFollowUp.setProperty("route", "/api/v1/dashboard/team-summary");
+        reqTeamFollowUp.setProperty("state", "pending");
+        reqTeamFollowUp.setProperty("project_type", "1.Standard,2.Professional");
+        reqTeamFollowUp.setProperty("team_id", "TPS");
+        reqTeamFollowUp.setProperty("filter_blocked", "only_external");
+        reqTeamFollowUp.setProperty("stall_reason", "pending_follow_up");
+        string jsonTeamFollowUp = ctrlTeamStall.HandleItemRequest(reqTeamFollowUp, today);
+        AssertTrue(jsonTeamFollowUp.Contains("\"total_projects\":2") &&
+                   jsonTeamFollowUp.Contains("\"team_id\":\"TPS\",\"team_name\":\"TPS\",\"project_count\":2"),
+            "團隊統計阻礙歸因驗證：查詢「暫停-待追蹤 pending TPS」時，team-summary 的 TPS 數量應精確為 2 案而非 8 案");
     }
 }

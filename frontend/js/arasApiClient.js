@@ -1688,6 +1688,10 @@
       var typeFilter = String(effectiveParams.project_type || "1.Standard,2.Professional");
       var territoryFilter = String(effectiveParams.territory || "ALL").trim();
       var teamFilter = String(effectiveParams.team_id || "ALL").trim();
+      var healthFilter = String(effectiveParams.health_status || "ALL").trim();
+      var filterBlocked = String(effectiveParams.filter_blocked || "all").trim().toLowerCase();
+      var stallReasonFilter = String(effectiveParams.stall_reason || "ALL").trim().toLowerCase();
+      var isSubstantialFilter = String(effectiveParams.is_substantially_completed || "").trim().toLowerCase();
       var keyword = String(effectiveParams.keyword || "").trim().toLowerCase();
       var allowedTypes = typeFilter.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
 
@@ -1709,6 +1713,23 @@
           } else if (pTeam !== teamFilter) {
             return;
           }
+        }
+        if (healthFilter && healthFilter !== "ALL") {
+          var matchRaw = p.health_status === healthFilter;
+          var matchOp = p.operational_health === healthFilter;
+          if (!matchRaw && !matchOp) return;
+        }
+        if (filterBlocked === "exclude_external" && (p.stall_type === "EXTERNAL" || p.stall_type === "COMMERCIAL")) {
+          return;
+        }
+        if (filterBlocked === "only_external" && p.stall_type !== "EXTERNAL" && p.stall_type !== "COMMERCIAL") {
+          return;
+        }
+        if (stallReasonFilter && stallReasonFilter !== "all" && String(p.stall_reason || "none").toLowerCase() !== stallReasonFilter) {
+          return;
+        }
+        if (isSubstantialFilter === "true" && !p.is_substantially_completed) {
+          return;
         }
         if (keyword) {
           var mNum = String(p.proj_num || "").indexOf(keyword) >= 0;

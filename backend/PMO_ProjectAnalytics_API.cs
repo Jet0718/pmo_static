@@ -1184,61 +1184,19 @@ public class ProjectHealthCalculator : IProjectHealthCalculator
         dto.RagStatus = MapHealthToRagStatus(dto.HealthStatus);
 
         // 8. 判定停滯歸因、責任分離與雙軌內部執行健康度 (OperationalHealth)
-        string rawStallReason = (proj.StallReason ?? "").Trim().ToLowerInvariant();
-        if (string.IsNullOrEmpty(rawStallReason)) rawStallReason = "none";
-        dto.StallReason = rawStallReason;
+        string normalizedStallReason;
+        string stallType;
+        string stallLabel;
+        ClassifyStallReason(proj.StallReason, out normalizedStallReason, out stallType, out stallLabel);
 
-        string stallType = "NONE";
-        string stallLabel = "正常推進";
-
-        if (rawStallReason == "wait_cust_system" || rawStallReason.Contains("cust_system") || rawStallReason.Contains("wait_customer"))
-        {
-            stallType = "EXTERNAL";
-            stallLabel = "等待客戶系統一併上線";
-        }
-        else if (rawStallReason == "commercial_dispute" || rawStallReason.Contains("dispute") || rawStallReason.Contains("commercial"))
-        {
-            stallType = "COMMERCIAL";
-            stallLabel = "商務/合約爭議";
-        }
-        else if (rawStallReason == "cust_hold" || rawStallReason.Contains("hold"))
-        {
-            stallType = "EXTERNAL";
-            stallLabel = "客戶端要求暫停";
-        }
-        else if (rawStallReason == "cust_scope_change" || rawStallReason.Contains("scope"))
-        {
-            stallType = "EXTERNAL";
-            stallLabel = "客戶需求變更評估中";
-        }
-        else if (rawStallReason == "wait_data_completed" || rawStallReason.Contains("data_completed") || rawStallReason.Contains("待結案資料整理"))
-        {
-            stallType = "EXTERNAL";
-            stallLabel = "待結案資料整理";
-        }
-        else if (rawStallReason == "pending_follow_up" || rawStallReason.Contains("follow_up") || rawStallReason.Contains("待追蹤"))
-        {
-            stallType = "EXTERNAL";
-            stallLabel = "暫停-待追蹤";
-        }
-        else if (rawStallReason == "pending_cancel" || rawStallReason.Contains("pending_cancel") || rawStallReason.Contains("待取消"))
-        {
-            stallType = "EXTERNAL";
-            stallLabel = "暫停-待取消";
-        }
-        else if (rawStallReason == "internal_bottleneck" || rawStallReason.Contains("internal"))
-        {
-            stallType = "INTERNAL";
-            stallLabel = "內部技術/資源瓶頸";
-        }
-
+        dto.StallReason = normalizedStallReason;
         dto.StallType = stallType;
         dto.StallReasonLabel = stallLabel;
 
         // 判定是否為「暫停-待追蹤」或「暫停-待取消」（配合專案狀態，不計入實質完工且不影響延遲統計）
         bool isPendingStall = (
-            rawStallReason == "pending_follow_up" || rawStallReason.Contains("follow_up") || rawStallReason.Contains("待追蹤") ||
-            rawStallReason == "pending_cancel" || rawStallReason.Contains("pending_cancel") || rawStallReason.Contains("待取消")
+            normalizedStallReason == "pending_follow_up" ||
+            normalizedStallReason == "pending_cancel"
         );
 
         // 判定實質完工待驗收 (Substantially Completed)
@@ -1278,6 +1236,80 @@ public class ProjectHealthCalculator : IProjectHealthCalculator
         }
 
         return dto;
+    }
+
+    /// <summary>
+    /// 依據 Project.cn_stall_reason 原始值解析標準停滯代碼、責任歸因類別與繁體中文標籤
+    /// 供 ComputeProjectSummary 與 GetTeamSummaryJson 共用，確保統計邏輯 100% 一致
+    /// </summary>
+    public static void ClassifyStallReason(
+        string rawReason,
+        out string normalizedReason,
+        out string stallType,
+        out string stallLabel
+    )
+    {
+        string raw = (rawReason ?? "").Trim().ToLowerInvariant();
+        if (string.IsNullOrEmpty(raw))
+        {
+            normalizedReason = "none";
+            stallType = "NONE";
+            stallLabel = "正常推進";
+            return;
+        }
+
+        normalizedReason = raw;
+        stallType = "NONE";
+        stallLabel = "正常推進";
+
+        if (raw == "wait_cust_system" || raw.Contains("cust_system") || raw.Contains("wait_customer"))
+        {
+            normalizedReason = "wait_cust_system";
+            stallType = "EXTERNAL";
+            stallLabel = "等待客戶系統一併上線";
+        }
+        else if (raw == "commercial_dispute" || raw.Contains("dispute") || raw.Contains("commercial"))
+        {
+            normalizedReason = "commercial_dispute";
+            stallType = "COMMERCIAL";
+            stallLabel = "商務/合約爭議";
+        }
+        else if (raw == "cust_hold" || raw.Contains("hold"))
+        {
+            normalizedReason = "cust_hold";
+            stallType = "EXTERNAL";
+            stallLabel = "客戶端要求暫停";
+        }
+        else if (raw == "cust_scope_change" || raw.Contains("scope"))
+        {
+            normalizedReason = "cust_scope_change";
+            stallType = "EXTERNAL";
+            stallLabel = "客戶需求變更評估中";
+        }
+        else if (raw == "wait_data_completed" || raw.Contains("data_completed") || raw.Contains("待結案資料整理"))
+        {
+            normalizedReason = "wait_data_completed";
+            stallType = "EXTERNAL";
+            stallLabel = "待結案資料整理";
+        }
+        else if (raw == "pending_follow_up" || raw.Contains("follow_up") || raw.Contains("待追蹤"))
+        {
+            normalizedReason = "pending_follow_up";
+            stallType = "EXTERNAL";
+            stallLabel = "暫停-待追蹤";
+        }
+        else if (raw == "pending_cancel" || raw.Contains("pending_cancel") || raw.Contains("待取消"))
+        {
+            normalizedReason = "pending_cancel";
+            stallType = "EXTERNAL";
+            stallLabel = "暫停-待取消";
+        }
+        else if (raw == "internal_bottleneck" || raw.Contains("internal"))
+        {
+            normalizedReason = "internal_bottleneck";
+            stallType = "INTERNAL";
+            stallLabel = "內部技術/資源瓶頸";
+        }
     }
 
     /// <summary>
@@ -3293,7 +3325,9 @@ public class ProjectAnalyticsController
 
     /// <summary>
     /// 路由 0：GET /api/v1/dashboard/team-summary — 首頁極速統計各執行團隊 (TPS, ICS, PMO, SUS, SHS, Other) 專案數
-    /// 效能保證：僅檢索 Project 主檔，完全不讀取 WBS 與 Activity2
+    /// 效能保證：一般查詢（含狀態、類型、服務中心、團隊、關鍵字、阻礙歸因 stall_reason 與外部受阻 filter_blocked）
+    ///           僅檢索 Project 主檔，完全不讀取 WBS 與 Activity2；
+    ///           僅當顯式指定 health_status 或 is_substantially_completed 時才補算專案健康度以確保與明細 100% 一致
     /// </summary>
     public string GetTeamSummaryJson(AnalyticsQueryDto query, System.DateTime asOfDate)
     {
@@ -3302,6 +3336,118 @@ public class ProjectAnalyticsController
         UserContextDto userCtx = ApplyUserTeamAccessPolicy(query);
 
         System.Collections.Generic.List<ProjectRecord> projects = this._repo.GetProjects(query);
+
+        // 先依 Project 主檔即可判定的阻礙歸因條件 (filter_blocked / stall_reason) 過濾候選專案
+        System.Collections.Generic.List<ProjectRecord> filteredProjects =
+            new System.Collections.Generic.List<ProjectRecord>();
+        for (int i = 0; i < projects.Count; i++)
+        {
+            ProjectRecord p = projects[i];
+            string normReason;
+            string stallType;
+            string stallLabel;
+            ProjectHealthCalculator.ClassifyStallReason(p.StallReason, out normReason, out stallType, out stallLabel);
+
+            // 外部受阻過濾 (filter_blocked: exclude_external / only_external)
+            if (!string.IsNullOrEmpty(query.FilterBlocked))
+            {
+                string fb = query.FilterBlocked.Trim().ToLowerInvariant();
+                if (fb == "exclude_external" && (stallType == "EXTERNAL" || stallType == "COMMERCIAL"))
+                {
+                    continue;
+                }
+                if (fb == "only_external" && stallType != "EXTERNAL" && stallType != "COMMERCIAL")
+                {
+                    continue;
+                }
+            }
+
+            // 停滯阻礙歸因過濾 (stall_reason，例如 pending_follow_up / pending_cancel / wait_cust_system 等)
+            if (!string.IsNullOrEmpty(query.StallReasonFilter) &&
+                !string.Equals(query.StallReasonFilter, "ALL", System.StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(normReason, query.StallReasonFilter.Trim(), System.StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            filteredProjects.Add(p);
+        }
+
+        // 若另指定健康度燈號 (health_status) 或實質完工 (is_substantially_completed)，需對候選專案進行精確計算過濾
+        bool hasHealthFilter = !string.IsNullOrEmpty(query.HealthFilter) &&
+            !string.Equals(query.HealthFilter, "ALL", System.StringComparison.OrdinalIgnoreCase);
+        bool hasSubstantialFilter = !string.IsNullOrEmpty(query.IsSubstantialFilter);
+
+        if ((hasHealthFilter || hasSubstantialFilter) && filteredProjects.Count > 0)
+        {
+            System.Collections.Generic.List<int> projNums = new System.Collections.Generic.List<int>();
+            System.Collections.Generic.List<string> rootWbsIds = new System.Collections.Generic.List<string>();
+            for (int i = 0; i < filteredProjects.Count; i++)
+            {
+                if (filteredProjects[i].ProjNum > 0) projNums.Add(filteredProjects[i].ProjNum);
+                if (!string.IsNullOrEmpty(filteredProjects[i].WbsId)) rootWbsIds.Add(filteredProjects[i].WbsId);
+            }
+
+            System.Collections.Generic.List<WbsRecord> allWbs = this._repo.GetWbsHierarchy(projNums, rootWbsIds);
+            System.Collections.Generic.List<ActivityRecord> allActs = this._repo.GetActivitiesWithAssignments(projNums);
+
+            System.Collections.Generic.Dictionary<int, WbsRecord> rootWbsByProj =
+                new System.Collections.Generic.Dictionary<int, WbsRecord>();
+            for (int i = 0; i < allWbs.Count; i++)
+            {
+                if (allWbs[i].IsTop && !rootWbsByProj.ContainsKey(allWbs[i].ProjNum))
+                {
+                    rootWbsByProj[allWbs[i].ProjNum] = allWbs[i];
+                }
+            }
+
+            System.Collections.Generic.Dictionary<int, System.Collections.Generic.List<ActivityRecord>> actsByProj =
+                new System.Collections.Generic.Dictionary<int, System.Collections.Generic.List<ActivityRecord>>();
+            for (int i = 0; i < allActs.Count; i++)
+            {
+                int pNum = allActs[i].ProjNum;
+                if (!actsByProj.ContainsKey(pNum))
+                {
+                    actsByProj[pNum] = new System.Collections.Generic.List<ActivityRecord>();
+                }
+                actsByProj[pNum].Add(allActs[i]);
+            }
+
+            System.Collections.Generic.List<ProjectRecord> computedFiltered =
+                new System.Collections.Generic.List<ProjectRecord>();
+            for (int i = 0; i < filteredProjects.Count; i++)
+            {
+                ProjectRecord p = filteredProjects[i];
+                WbsRecord rWbs = rootWbsByProj.ContainsKey(p.ProjNum) ? rootWbsByProj[p.ProjNum] : null;
+                System.Collections.Generic.List<ActivityRecord> pActs = actsByProj.ContainsKey(p.ProjNum)
+                    ? actsByProj[p.ProjNum]
+                    : new System.Collections.Generic.List<ActivityRecord>();
+
+                ProjectSummaryDto dto = this._healthCalc.ComputeProjectSummary(p, rWbs, pActs, asOfDate);
+
+                if (hasSubstantialFilter)
+                {
+                    bool reqSub = string.Equals(query.IsSubstantialFilter, "true", System.StringComparison.OrdinalIgnoreCase);
+                    if (dto.IsSubstantiallyCompleted != reqSub)
+                    {
+                        continue;
+                    }
+                }
+
+                if (hasHealthFilter)
+                {
+                    bool matchRaw = string.Equals(dto.HealthStatus, query.HealthFilter, System.StringComparison.OrdinalIgnoreCase);
+                    bool matchOp = string.Equals(dto.OperationalHealth, query.HealthFilter, System.StringComparison.OrdinalIgnoreCase);
+                    if (!matchRaw && !matchOp)
+                    {
+                        continue;
+                    }
+                }
+
+                computedFiltered.Add(p);
+            }
+            filteredProjects = computedFiltered;
+        }
 
         // 初始化六大團隊計數器 (TPS, ICS, PMO, SUS, SHS, Other)
         System.Collections.Generic.Dictionary<string, int> teamCounts =
@@ -3316,9 +3462,9 @@ public class ProjectAnalyticsController
             };
 
         int totalProjects = 0;
-        for (int i = 0; i < projects.Count; i++)
+        for (int i = 0; i < filteredProjects.Count; i++)
         {
-            ProjectRecord p = projects[i];
+            ProjectRecord p = filteredProjects[i];
             totalProjects++;
             // 透過 NormalizeTeamCode 解析 GUID 或 keyed_name，精確歸類六大團隊
             string normTeam = ArasProjectRepository.NormalizeTeamCode(p.TeamName, p.TeamId);

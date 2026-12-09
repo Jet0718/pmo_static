@@ -516,3 +516,68 @@ test("15. [單一專案下鑽頁籤] renderProjectDetailView 應渲染雙軌健�
   assert.ok(html.includes("(143天)"), "KPI 區塊應以刪除線顯示原始排程延遲");
   assert.ok(!html.includes("&amp;amp;"), "不可出現二次轉義的 &amp;amp;");
 });
+
+test("16. [團隊統計阻礙歸因聯動] 查詢「暫停-待追蹤 pending TPS」時 team-summary 應傳遞 stall_reason 且計數與明細 100% 一致", async () => {
+  // 建立模擬資料：TPS 共有 8 筆 pending 專案，其中 2 筆為 pending_follow_up (EXTERNAL)
+  const customMockProjects = [];
+  for (let i = 1; i <= 8; i++) {
+    customMockProjects.push({
+      id: "ID_PENDING_" + i,
+      proj_num: 3000 + i,
+      project_name: "TPS 暫停專案 " + i,
+      project_type: "1.Standard",
+      territory: "台北服務中心",
+      state: "pending",
+      pm_id: "PM_1",
+      pm_name: "測試PM",
+      team_id: "TPS",
+      team_name: "TPS",
+      actual_progress: 75.5,
+      expected_progress: 100,
+      health_status: "RED",
+      operational_health: i <= 2 ? "BLOCKED" : "RED",
+      stall_reason: i <= 2 ? "pending_follow_up" : "none",
+      stall_type: i <= 2 ? "EXTERNAL" : "NONE",
+      stall_reason_label: i <= 2 ? "暫停-待追蹤" : "",
+      is_substantially_completed: false,
+      delay_days: 10,
+      adjusted_delay_days: i <= 2 ? 0 : 10,
+      spi: 1.0,
+      cpi: 1.0
+    });
+  }
+
+  const capturedRequests = [];
+  const client = new PMOApi.ArasApiClient({
+    mockProjects: customMockProjects,
+    mockUserContext: {
+      user_id: "U_PMO",
+      login_name: "jet.lo",
+      user_name: "羅仁 Jet",
+      team_id: "PMO",
+      raw_team_keyed_name: "PMO",
+      value_score: "V9"
+    }
+  });
+  const origReq = client.request.bind(client);
+  client.request = async (route, params) => {
+    capturedRequests.push({ route, params: Object.assign({}, params) });
+    return origReq(route, params);
+  };
+
+  const store = new PMOStore.DashboardStateStore(client);
+  store.isDetailExpanded = true;
+  await store.applyNaturalLanguageQuery("暫停-待追蹤 pending TPS");
+
+  const teamReq = capturedRequests.find(r => r.route === "/api/v1/dashboard/team-summary");
+  assert.ok(teamReq, "應呼叫 /api/v1/dashboard/team-summary");
+  assert.equal(teamReq.params.state, "pending");
+  assert.equal(teamReq.params.team_id, "TPS");
+  assert.equal(teamReq.params.stall_reason, "pending_follow_up", "team-summary 請求應帶入 stall_reason");
+  assert.equal(teamReq.params.filter_blocked, "only_external", "team-summary 請求應帶入 filter_blocked");
+
+  const tpsBar = store.teamSummaryData.teams.find(t => t.team_id === "TPS");
+  assert.equal(store.teamSummaryData.total_projects, 2, "上方團隊統計總計應為 2 案");
+  assert.equal(tpsBar.project_count, 2, "上方長條圖 TPS 數量應為 2 案（非 8 案）");
+  assert.equal(store.summaryData.summary.total_projects, 2, "下方展開明細納管專案總數應為 2 案，與長條圖一致");
+});
