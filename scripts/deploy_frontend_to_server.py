@@ -6,9 +6,15 @@
 
 import os
 import base64
+import hashlib
+import urllib3
 import requests as req
 
-FRONTEND_DIR = r"C:\TEST\pmo_static\frontend"
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+
+PROJECT_ROOT = r"C:\TEST\pmo_static"
+FRONTEND_DIR = os.path.join(PROJECT_ROOT, "frontend")
+ENV_FILE = os.path.join(PROJECT_ROOT, ".env")
 
 # 目標檔案清單 (相對路徑)
 TARGET_FILES = [
@@ -20,25 +26,52 @@ TARGET_FILES = [
     os.path.join("js", "svgChartEngine.js"),
 ]
 
+
+def load_env_config(env_path):
+    """從 .env 檔案載入 Aras 連線設定"""
+    cfg = {}
+    if not os.path.isfile(env_path):
+        raise FileNotFoundError(f"找不到環境設定檔: {env_path}")
+    with open(env_path, "r", encoding="utf-8") as f:
+        for raw_line in f:
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            cfg[k.strip()] = v.strip()
+    return cfg
+
+
 def main():
-    print("=== 1. 取得 BDM-Test OAuth Token ===")
-    token_url = "https://bco.openplm.com.tw/innovatorbw/oauthserver/connect/token"
+    cfg = load_env_config(ENV_FILE)
+    base_url = cfg.get("ARAS_BASE_URL", "https://bco.openplm.com.tw/innovatorbw").rstrip("/")
+    username = cfg.get("ARAS_USERNAME", "")
+    raw_password = cfg.get("ARAS_PASSWORD", "")
+    use_md5 = cfg.get("ARAS_USE_MD5", "true").lower() == "true"
+    verify_ssl = cfg.get("ARAS_VERIFY_SSL", "false").lower() == "true"
+    database = cfg.get("ARAS_DEFAULT_DATABASE", "BDM-Test")
+    timeout = int(cfg.get("ARAS_TIMEOUT", "45"))
+
+    password = hashlib.md5(raw_password.encode("utf-8")).hexdigest() if use_md5 else raw_password
+
+    print(f"=== 1. 依據 .env 取得 {database} OAuth Token ({base_url}) ===")
+    token_url = f"{base_url}/oauthserver/connect/token"
     auth_data = {
         "grant_type": "password",
         "scope": "Innovator",
         "client_id": "IOMApp",
-        "username": "jet.lo",
-        "password": "607d54f1548e53ab47d15837a0423dfe",
-        "database": "BDM-Test"
+        "username": username,
+        "password": password,
+        "database": database
     }
-    res = req.post(token_url, data=auth_data)
+    res = req.post(token_url, data=auth_data, verify=verify_ssl, timeout=timeout)
     if res.status_code != 200:
         print("取得 Token 失敗:", res.text)
         return False
     auth_token = res.json()["access_token"]
     print("Token 取得成功.")
 
-    soap_url = "https://bco.openplm.com.tw/innovatorbw/Server/InnovatorServer.aspx"
+    soap_url = f"{base_url}/Server/InnovatorServer.aspx"
     headers_aml = {
         "SOAPAction": "ApplyAML",
         "Authorization": f"Bearer {auth_token}",
@@ -106,7 +139,7 @@ catch (System.Exception ex)
     </ApplyAML>
   </SOAP-ENV:Body>
 </SOAP-ENV:Envelope>"""
-    r_create = req.post(soap_url, headers=headers_aml, data=soap_body.encode("utf-8"))
+    r_create = req.post(soap_url, headers=headers_aml, data=soap_body.encode("utf-8"), verify=verify_ssl, timeout=timeout)
     if r_create.status_code != 200 or "Fault" in r_create.text:
         print("建立 Method 失敗:", r_create.text)
         return False
@@ -132,7 +165,7 @@ catch (System.Exception ex)
     {method_call_xml}
   </SOAP-ENV:Body>
 </SOAP-ENV:Envelope>"""
-        r_file = req.post(soap_url, headers=headers_method, data=call_body.encode("utf-8"))
+        r_file = req.post(soap_url, headers=headers_method, data=call_body.encode("utf-8"), verify=verify_ssl, timeout=timeout)
         if r_file.status_code == 200 and "<Result>OK:" in r_file.text:
             print(f"  [PASS] 同步成功: {clean_rel_path}")
         else:
@@ -149,21 +182,25 @@ catch (System.Exception ex)
     </ApplyAML>
   </SOAP-ENV:Body>
 </SOAP-ENV:Envelope>"""
-    r_del = req.post(soap_url, headers=headers_aml, data=clean_body.encode("utf-8"))
+    r_del = req.post(soap_url, headers=headers_aml, data=clean_body.encode("utf-8"), verify=verify_ssl, timeout=timeout)
     print("清理完成，狀態:", r_del.status_code)
 
-    print("\n=== 5. 驗證遠端伺服器上的 dashboardApp.js 是否為最新版本 ===")
-    check_url = "https://bco.openplm.com.tw/innovatorbw/Client/customer/pmo_static/js/dashboardApp.js"
-    res_check = req.get(check_url)
-    remote_js = res_check.text
-    has_stall_badges = "renderProjectStallBadges" in remote_js
-    has_stall_reason = "stall_reason" in remote_js
-    print(f"遠端 dashboardApp.js 大小: {len(remote_js)} 字元")
-    print(f"包含 renderProjectStallBadges: {has_stall_badges}")
-    print(f"包含 stall_reason: {has_stall_reason}")
+    print("\n=== 5. 驗證遠端伺服器上的前端靜態資源是否與本地完全一致 ===")
+    all_matched = True
+    for rel_path in ["js/dashboardApp.js", "js/arasApiClient.js"]:
+        local_path = os.path.join(FRONTEND_DIR, rel_path.replace("/", os.sep))
+        with open(local_path, "rb") as lf:
+            local_sha = hashlib.sha256(lf.read()).hexdigest()
+        check_url = f"{base_url}/Client/customer/pmo_static/{rel_path}"
+        res_check = req.get(check_url, verify=verify_ssl, timeout=timeout)
+        remote_sha = hashlib.sha256(res_check.content).hexdigest()
+        matched = (res_check.status_code == 200 and local_sha == remote_sha)
+        print(f"  [{('PASS' if matched else 'FAIL')}] {rel_path}: HTTP {res_check.status_code}, size={len(res_check.content)} bytes, sha256_match={local_sha == remote_sha}")
+        if not matched:
+            all_matched = False
 
-    if has_stall_badges and has_stall_reason:
-        print("\n>>> 部署成功！遠端伺服器靜態資源已完全同步為最新版本！<<<")
+    if all_matched:
+        print("\n>>> 部署成功！遠端伺服器靜態資源已完全同步為最新版本（BDM-Test 與 BWCS-CRM 共用此 IIS 站台目錄）！<<<")
         return True
     else:
         print("\n>>> 驗證失敗：遠端檔案內容未更新！<<<")
