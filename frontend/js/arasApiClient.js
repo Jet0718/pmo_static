@@ -909,7 +909,7 @@
   // 常用自然語言篩選條件提示清單 (供 NoUI 介面渲染 Prompt Chips 點擊快速帶入)
   var COMMON_NL_PROMPT_CHIPS = [
     { label: "進行中 Standard/Professional (預設)", query: "進行中 Standard Professional" },
-    { label: "🚨 團隊真落後 (排除外部受阻)", query: "真落後" },
+    { label: "🚨 內部執行落後 (排除外部受阻)", query: "內部落後" },
     { label: "⏳ 等待客戶系統一併上線", query: "等待客戶系統" },
     { label: "📑 商務/合約爭議專案", query: "商務爭議" },
     { label: "📂 待結案資料整理", query: "待結案資料整理" },

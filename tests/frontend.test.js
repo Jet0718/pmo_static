@@ -581,3 +581,99 @@ test("16. [團隊統計阻礙歸因聯動] 查詢「暫停-待追蹤 pending TPS
   assert.equal(tpsBar.project_count, 2, "上方長條圖 TPS 數量應為 2 案（非 8 案）");
   assert.equal(store.summaryData.summary.total_projects, 2, "下方展開明細納管專案總數應為 2 案，與長條圖一致");
 });
+
+test("17. [內部因素停滯標籤] 取消顯示「團隊真落後」，內部因素應直接顯示停滯原因選項標籤", () => {
+  // 1. 驗證多專案總覽畫面 (含 stall_reason_label 與 fallback 情境)
+  const mockProjects = [
+    {
+      id: "PROJ_INT_1",
+      proj_num: 2188,
+      project_name: "核心系統重構專案",
+      project_type: "2.Professional",
+      customer_name: "範例科技",
+      territory: "台北服務中心",
+      pm_name: "王小明",
+      team_name: "ICS",
+      actual_progress: 35.0,
+      expected_progress: 75.0,
+      progress_gap: 40.0,
+      health_status: "RED",
+      operational_health: "RED",
+      stall_reason: "internal_bottleneck",
+      stall_type: "INTERNAL",
+      stall_reason_label: "內部技術/資源瓶頸",
+      is_substantially_completed: false,
+      delay_days: 22,
+      adjusted_delay_days: 22,
+      spi: 0.47,
+      cpi: 0.62,
+      cn_sv: -477,
+      cn_cv: -259,
+      completed_tasks: 5,
+      total_tasks: 18,
+      overdue_tasks: 4,
+      phases: []
+    },
+    {
+      id: "PROJ_INT_2",
+      proj_num: 2189,
+      project_name: "內部架構優化專案",
+      project_type: "1.Standard",
+      customer_name: "測試企業",
+      territory: "新竹服務中心",
+      pm_name: "李小華",
+      team_name: "TPS",
+      actual_progress: 40.0,
+      expected_progress: 70.0,
+      progress_gap: 30.0,
+      health_status: "RED",
+      operational_health: "RED",
+      stall_reason: "internal_bottleneck",
+      stall_type: "INTERNAL",
+      stall_reason_label: "",
+      is_substantially_completed: false,
+      delay_days: 10,
+      adjusted_delay_days: 10,
+      spi: 0.65,
+      cpi: 0.80,
+      cn_sv: -120,
+      cn_cv: -80,
+      completed_tasks: 4,
+      total_tasks: 12,
+      overdue_tasks: 2,
+      phases: []
+    }
+  ];
+
+  const summaryData = {
+    summary: { total_projects: 2, avg_progress: 37.5, total_team_count: 2, total_pm_count: 2 },
+    rag_status: { green_count: 0, amber_count: 0, red_count: 2, green_percent: 0, amber_percent: 0, red_percent: 100 },
+    operational_rag: { green_count: 0, amber_count: 0, red_count: 2, blocked_count: 0, substantial_count: 0 },
+    evm_overview: { avg_spi: 0.56, avg_cpi: 0.71 },
+    substantially_completed_count: 0,
+    pm_performance: [],
+    team_performance: [],
+    projects: mockProjects
+  };
+
+  const summaryHtml = PMODashboardApp.renderPortfolioSummaryView(summaryData, {
+    isDetailExpanded: true,
+    filters: { state: "Active" }
+  });
+  assert.ok(!summaryHtml.includes("團隊真落後"), "多專案總覽不應出現「團隊真落後」標記或文案");
+  assert.ok(summaryHtml.includes("badge-stall-internal"), "內部因素仍應套用內部停滯樣式類別");
+  assert.ok(summaryHtml.includes("🚨 內部技術/資源瓶頸"), "有 stall_reason_label 時應直接顯示該停滯原因選項標籤");
+  assert.ok(summaryHtml.includes("🚨 內部團隊資源/技術瓶頸"), "未提供 stall_reason_label 時應回退顯示停滯原因對應標籤");
+
+  // 2. 驗證單一專案下鑽畫面
+  const detailHtml = PMODashboardApp.renderProjectDetailView(
+    { project: mockProjects[0], wbs_items: [], assignees: [] },
+    mockProjects
+  );
+  assert.ok(!detailHtml.includes("團隊真落後"), "單一專案下鑽不應出現「團隊真落後」標記");
+  assert.ok(detailHtml.includes("🚨 內部技術/資源瓶頸"), "單一專案下鑽應直接顯示停滯原因選項標籤");
+
+  // 3. 驗證 Prompt Chips 不含「團隊真落後」
+  const hasOldChip = PMOApi.COMMON_NL_PROMPT_CHIPS.some(c => String(c.label || "").includes("團隊真落後"));
+  assert.equal(hasOldChip, false, "常用篩選提示標籤不應再顯示「團隊真落後」");
+});

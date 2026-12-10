@@ -108,7 +108,7 @@
     return c || "無";
   }
 
-  // 渲染專案阻礙停滯歸因與實質完工標籤徽章 (需求：區分外部非團隊因素與真落後，消除統計污染)
+  // 渲染專案阻礙停滯歸因與實質完工標籤徽章 (取消「團隊真落後」標記，內部因素直接顯示停滯原因選項標籤)
   function renderProjectStallBadges(p = {}) {
     var html = "";
     if (p.stall_type === "EXTERNAL") {
@@ -118,7 +118,8 @@
       var comLabel = p.stall_reason_label || getStallReasonLabel(p.stall_reason);
       html += '<span class="badge-stall badge-stall-commercial" title="商務合約爭議：' + escapeHtml(comLabel) + '">📑 ' + escapeHtml(comLabel) + '</span>';
     } else if (p.stall_type === "INTERNAL") {
-      html += '<span class="badge-stall badge-stall-internal" title="內部團隊執行落後，需介入排除瓶頸">🚨 團隊真落後</span>';
+      var intLabel = p.stall_reason_label || getStallReasonLabel(p.stall_reason);
+      html += '<span class="badge-stall badge-stall-internal" title="內部因素阻礙：' + escapeHtml(intLabel) + '">🚨 ' + escapeHtml(intLabel) + '</span>';
     }
 
     if (p.is_substantially_completed) {
@@ -311,7 +312,7 @@
         '<div class="kpi-card" style="border-left-color:#ef4444;">' +
           '<span class="kpi-label">紅燈嚴重延遲 (Red)</span>' +
           '<div class="kpi-value" id="kpi-red-count" style="color:#ef4444;">' + rag.red_count + '</div>' +
-          '<span class="kpi-sub">合約落後: ' + rag.red_count + ' 案 | 團隊真落後: ' + (((data.operational_rag && data.operational_rag.red_count) !== undefined) ? data.operational_rag.red_count : rag.red_count) + ' 案</span>' +
+          '<span class="kpi-sub">合約落後: ' + rag.red_count + ' 案 | 內部執行落後: ' + (((data.operational_rag && data.operational_rag.red_count) !== undefined) ? data.operational_rag.red_count : rag.red_count) + ' 案</span>' +
         '</div>' +
         '<div class="kpi-card" style="border-left-color:#8b5cf6;">' +
           '<span class="kpi-label">外部非團隊受阻 (Blocked)</span>' +

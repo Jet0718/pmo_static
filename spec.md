@@ -185,7 +185,7 @@ flowchart TB
      - **內部執行健康度 (`OperationalHealth`)**：
        - 若為 `is_substantially_completed`：標註為 `SUBSTANTIAL` (實質完工，不給予團隊紅燈懲罰)。
        - 若 `StallType` 為 `EXTERNAL` 或 `COMMERCIAL`：標註為 `BLOCKED` (受阻停滯，由業務/高層介入協處，不計入團隊執行紅燈)。
-       - 若無外部阻礙或歸因為 `INTERNAL`：如實繼承 `HealthStatus`，真落後者顯示 `RED` (團隊真落後)。
+       - 若無外部阻礙或歸因為 `INTERNAL`：如實繼承 `HealthStatus`；前端專案標記取消顯示「團隊真落後」，內部因素 (`StallType == "INTERNAL"`) 直接顯示對應之停滯原因選項標籤（如 `內部技術/資源瓶頸`）。
      - **校正後延遲工作日 (`AdjustedDelayDays`)**：
        - 當專案處於 `EXTERNAL` 或 `COMMERCIAL` 阻礙中，延遲天數自動扣除停滯天數：$$\text{AdjustedDelayDays} = \max(\text{DelayDays} - \text{StallDays}, 0)$$
 
