@@ -4,6 +4,7 @@ obj/
 *.user
 *.suo
 TestResults/
+.env
 
 # Node / Test Artifacts
 node_modules/
